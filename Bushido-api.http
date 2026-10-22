@@ -1,6 +1,6 @@
-@Bushido_api_HostAddress = http://localhost:5171
+@Bushido_HostAddress = http://localhost:5171
 
-GET {{Bushido_api_HostAddress}}/weatherforecast/
+GET {{Bushido_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###

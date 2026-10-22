@@ -1,6 +1,6 @@
-using Bushido.Api.Data;
-using Bushido.Api.Profiles;
-using Bushido.Api.Services;
+using Bushido.Data;
+using Bushido.Profiles;
+using Bushido.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
