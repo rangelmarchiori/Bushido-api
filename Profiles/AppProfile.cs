@@ -27,9 +27,29 @@ namespace Bushido.Profiles
                 .ForMember(d => d.TotalKohais,
                            o => o.MapFrom(s => s.EventoKohais.Count));
 
+	    CreateMap<CategoriaDto, Categoria>();
+	    CreateMap<CategoriaUpdateDto, Categoria>();
+	    CreateMap<Categoria, CategoriaResponseDto>()
+		.ForMember(d => d.TotalKohais, o => o.MapFrom(s => s.Kohais.Count));
 
-            CreateMap<CategoriaDto, Categoria>();
-            CreateMap<Categoria, CategoriaResponseDto>();
+	    CreateMap<PagamentoDto, Pagamento>();
+
+	    CreateMap<Venda, VendaResponseDto>()
+		.ForMember(d => d.KohaiNome,
+			   o => o.MapFrom(s => s.Kohai != null ? s.Kohai.Nome : null))
+		.ForMember(d => d.Total,
+			   o => o.MapFrom(s => s.EventoVendas.Sum(x => (decimal?)x.Total) ?? 0))
+		.ForMember(d => d.TotalPago,
+			   o => o.MapFrom(s => s.Pagamentos.Where(p => p.Pago).Sum(p => (decimal?)p.ValorPagar) ?? 0))
+		.ForMember(d => d.Itens, o => o.MapFrom(s => s.EventoVendas))
+		.ForMember(d => d.Pagamentos, o => o.MapFrom(s => s.Pagamentos));
+
+	    CreateMap<EventoVenda, ItemVendaResponseDto>()
+		.ForMember(d => d.EventoNome,
+			   o => o.MapFrom(s => s.Evento != null ? s.Evento.Nome : null));
+
+	    CreateMap<Pagamento, PagamentoResponseDto>();
+
         }
     }
 }

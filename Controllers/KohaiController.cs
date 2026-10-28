@@ -60,12 +60,40 @@ namespace Bushido.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var existente = await _context.Kohais.FirstOrDefaultAsync(x => x.Id == id);
-            if (existente is null) return NotFound(new { Mensagem = "Kohai informado não encontrado" });
+            try
+	    {
+		var existente = await _context.Kohais
+		    .Include(x => x.Vendas)
+		    .Include(x => x.EventoKohais)
+		    .FirstOrDefaultAsync(x => x.Id == id);
 
-            _context.Kohais.Remove(existente);
-            await _context.SaveChangesAsync();
-            return NoContent();
+		if (existente is null)
+		    return NotFound(new { Mensagem = $"Kohai {id} não encontrado" });
+
+		if (existente.Vendas.Count > 0)
+		    return Conflict(new
+		    {
+			Mensagem = $"Não é possível excluir: o kohai"
+		    });
+
+		if (existente.EventoKohais.Count > 0)
+		    return Conflict(new
+		    {
+			Mensagem = $"Não é possível excluir: o kohai está inscrito  evento(s)"
+		    });
+
+		_context.Kohais.Remove(existente);
+		await _context.SaveChangesAsync();
+
+		return NoContent();   
+	    }
+	    catch (DbUpdateException ex)
+	    {
+		return Problem(
+		    detail: ex.InnerException?.Message,
+		    title: "Erro ao excluir kohai",
+		    statusCode: StatusCodes.Status500InternalServerError);
+	    }
         }
     }
 }

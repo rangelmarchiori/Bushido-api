@@ -14,6 +14,9 @@ namespace Bushido.Entities
         public int EventoId { get; set; }
         public Evento Evento { get; set; } = null!;
 
+        [Column("quantidade_evento")]
+        public int QuantidadeEvento { get; set; }
+
         [Column("valor_unitario")]
         public decimal ValorUnitario { get; set; }
 

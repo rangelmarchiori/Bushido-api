@@ -11,10 +11,4 @@ namespace Bushido.Dtos
         public decimal Valor { get; set; }
     }
 
-    public class CategoriaDto
-    {
-        public required string Nome { get; set; }
-        public int Idade { get; set; }
-        public required string Faixa { get; set; }
-    }
 }
