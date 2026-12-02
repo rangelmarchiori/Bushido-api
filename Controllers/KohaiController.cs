@@ -95,5 +95,56 @@ namespace Bushido.Controllers
 		    statusCode: StatusCodes.Status500InternalServerError);
 	    }
         }
+
+
+
+
+
+	[HttpPut("{id:int}/categoria/{categoriaId:int}")]
+	public async Task<IActionResult> VincularCategoria(
+	    int id, int categoriaId, [FromQuery] bool forcar = false)
+	{
+	    try
+	    {
+		var kohai = await _service.VincularCategoria(id, categoriaId, forcar);
+
+		return Ok(new
+		{
+		    Mensagem = $"Atleta {kohai.Nome} vinculado à categoria {categoriaId}",
+		    kohai.Id,
+		    kohai.Nome,
+		    CategoriaId = kohai.CategoriaId,
+		    kohai.Faixa,
+		    kohai.Peso,
+		    Forcado = forcar
+		});
+	    }
+	    catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
+	    catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
+	    catch (Exception ex) { return Problem(ex.Message); }
+	}
+
+
+	[HttpDelete("{id:int}/categoria")]
+	public async Task<IActionResult> RemoverCategoria(int id)
+	{
+	    try
+	    {
+		await _service.RemoverCategoria(id);
+		return Ok(new { Mensagem = $"Atleta {id} desvinculado da categoria" });
+	    }
+	    catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
+	    catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
+	    catch (Exception ex) { return Problem(ex.Message); }
+	}
+
+	[HttpGet("categoria/{categoriaId:int}")]
+	public async Task<IActionResult> FindByCategoria(int categoriaId)
+	{
+	    try { return Ok(await _service.FindByCategoria(categoriaId)); }
+	    catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
+	    catch (Exception ex) { return Problem(ex.Message); }
+	}
+
     }
 }

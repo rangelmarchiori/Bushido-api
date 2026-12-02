@@ -19,13 +19,21 @@ namespace Bushido.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<EventoKohai>()
-                .HasOne(x => x.Evento).WithMany(x => x.EventoKohais)
-                .HasForeignKey(x => x.EventoId).OnDelete(DeleteBehavior.Cascade);
+	    modelBuilder.Entity<EventoKohai>(entity =>
+	    {
+		entity.HasKey(e => new { e.EventoId, e.KohaiId });
 
-            modelBuilder.Entity<EventoKohai>()
-                .HasOne(x => x.Kohai).WithMany(x => x.EventoKohais)
-                .HasForeignKey(x => x.KohaiId).OnDelete(DeleteBehavior.Cascade);
+		entity.HasOne(e => e.Evento)
+		    .WithMany(e => e.EventoKohais)
+		    .HasForeignKey(e => e.EventoId)
+		    .OnDelete(DeleteBehavior.Cascade);
+
+		entity.HasOne(e => e.Kohai)
+		    .WithMany(k => k.EventoKohais)
+		    .HasForeignKey(e => e.KohaiId)
+		    .OnDelete(DeleteBehavior.Cascade);
+	    });
+
 
             modelBuilder.Entity<CategoriaEvento>()
                 .HasOne(x => x.Evento).WithMany(x => x.CategoriaEventos)

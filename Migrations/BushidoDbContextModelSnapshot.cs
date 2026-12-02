@@ -292,24 +292,50 @@ namespace Bushido_api.Migrations
                         .HasColumnType("int")
                         .HasColumnName("categoria_fk");
 
-                    b.Property<string>("Chave")
-                        .HasColumnType("longtext")
-                        .HasColumnName("chave");
-
                     b.Property<int>("EventoId")
                         .HasColumnType("int")
                         .HasColumnName("evento_fk");
 
-                    b.Property<string>("Tipo")
+                    b.Property<int>("Fase")
+                        .HasColumnType("int")
+                        .HasColumnName("fase");
+
+                    b.Property<int?>("Kohai1Id")
+                        .HasColumnType("int")
+                        .HasColumnName("kohai1_fk");
+
+                    b.Property<int?>("Kohai2Id")
+                        .HasColumnType("int")
+                        .HasColumnName("kohai2_fk");
+
+                    b.Property<int>("Posicao")
+                        .HasColumnType("int")
+                        .HasColumnName("posicao");
+
+                    b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("longtext")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Tipo")
+                        .HasColumnType("longtext")
                         .HasColumnName("tipo");
+
+                    b.Property<int?>("VencedorId")
+                        .HasColumnType("int")
+                        .HasColumnName("vencedor_fk");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CategoriaId");
 
                     b.HasIndex("EventoId");
+
+                    b.HasIndex("Kohai1Id");
+
+                    b.HasIndex("Kohai2Id");
+
+                    b.HasIndex("VencedorId");
 
                     b.ToTable("kumites");
                 });
@@ -542,9 +568,27 @@ namespace Bushido_api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Bushido.Entities.Kohai", "Kohai1")
+                        .WithMany()
+                        .HasForeignKey("Kohai1Id");
+
+                    b.HasOne("Bushido.Entities.Kohai", "Kohai2")
+                        .WithMany()
+                        .HasForeignKey("Kohai2Id");
+
+                    b.HasOne("Bushido.Entities.Kohai", "Vencedor")
+                        .WithMany()
+                        .HasForeignKey("VencedorId");
+
                     b.Navigation("Categoria");
 
                     b.Navigation("Evento");
+
+                    b.Navigation("Kohai1");
+
+                    b.Navigation("Kohai2");
+
+                    b.Navigation("Vencedor");
                 });
 
             modelBuilder.Entity("Bushido.Entities.Pagamento", b =>
