@@ -68,25 +68,50 @@ namespace Bushido.Services
 
         public async Task Inscrever(int eventoId, int kohaiId)
         {
-            var evento = await _context.Eventos.FirstOrDefaultAsync(x => x.Id == eventoId)
-                ?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado");
+	    var evento = await _context.Eventos.FirstOrDefaultAsync(e => e.Id == eventoId)
+		?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado.");
 
-            var kohai = await _context.Kohais.FirstOrDefaultAsync(x => x.Id == kohaiId)
-                ?? throw new KeyNotFoundException($"Kohai {kohaiId} não encontrado");
+	    var kohai = await _context.Kohais.FirstOrDefaultAsync(k => k.Id == kohaiId)
+		?? throw new KeyNotFoundException($"Kohai {kohaiId} não encontrado.");
 
-            var jaInscrito = await _context.EventoKohais
-                .AnyAsync(x => x.EventoId == eventoId && x.KohaiId == kohaiId);
 
-            if (jaInscrito)
-                throw new InvalidOperationException($"Kohai '{kohai.Nome}' já está inscrito neste evento");
+	    if (kohai.CategoriaId is null)
+		throw new InvalidOperationException("Atleta {kohai.Nome} não possui categoria vinculada. ");
 
-            await _context.EventoKohais.AddAsync(new EventoKohai
-            {
-                EventoId = evento.Id,
-                KohaiId = kohai.Id
-            });
+	    var categoriaNoEvento = await _context.CategoriaEventos
+		.AnyAsync(ce => ce.EventoId == eventoId && ce.CategoriaId == kohai.CategoriaId);
 
-            await _context.SaveChangesAsync();
+	    if (!categoriaNoEvento)
+	    {
+		var disponiveis = await _context.CategoriaEventos
+		    .Where(ce => ce.EventoId == eventoId)
+		    .Select(ce => $"{ce.CategoriaId}-{ce.Categoria.Nome}")
+		    .ToListAsync();
+
+		throw new InvalidOperationException(
+		    disponiveis.Count == 0
+		    ? $"O evento {evento.Nome} não possui categorias vinculadas. " +
+		    "Vincule com POST /eventos/{id}/categorias/{categoriaId}."
+		    : $"A categoria {kohai.CategoriaId} do atleta {kohai.Nome} não está no evento {evento.Nome}. " +
+		    $"Categorias disponíveis: {string.Join(", ", disponiveis)}.");
+	    }
+
+	    if (await _context.EventoKohais.AnyAsync(x => x.EventoId == eventoId && x.KohaiId == kohaiId))
+		throw new InvalidOperationException(
+		    $"Atleta {kohai.Nome} já está inscrito no evento {evento.Nome}.");
+
+	    var inscricao = new EventoKohai
+	    {
+		EventoId = eventoId,
+		KohaiId = kohaiId,
+		CategoriaId = kohai.CategoriaId.Value,   
+		Identificacao = $"INSC-{eventoId:D3}-{kohaiId:D3}",
+		Status = true
+	    };
+
+	    await _context.EventoKohais.AddAsync(inscricao);
+	    await _context.SaveChangesAsync();
+	    return inscricao;
         }
 
         public async Task Desinscrever(int eventoId, int kohaiId)

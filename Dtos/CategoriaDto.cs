@@ -15,6 +15,11 @@ namespace Bushido.Dtos
 
         [Range(0, 300)] public double? PesoMin { get; set; }
         [Range(0, 300)] public double? PesoMax { get; set; }
+
+        [Range(1, 2, ErrorMessage = "Sexo biológico inválido (1 = Masculino, 2 = Feminino)")]
+	public int SexoId { get; set; }
+	
+
     }
 
     public class CategoriaUpdateDto : CategoriaDto { }

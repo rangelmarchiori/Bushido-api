@@ -9,5 +9,9 @@ namespace Bushido.Dtos.Responses
         public double? PesoMin { get; set; }
         public double? PesoMax { get; set; }
         public int TotalKohais { get; set; }
+	public int SexoId { get; set; }
+	public string SexoBiologico { get; set; } = string.Empty; 
+
+
     }
 }

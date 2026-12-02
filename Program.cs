@@ -29,6 +29,8 @@ builder.Services.AddScoped<EventoService>();
 builder.Services.AddScoped<VendaService>();
 builder.Services.AddScoped<KataService>();
 builder.Services.AddScoped<KumiteService>();
+builder.Services.AddScoped<CategoriaEventoService>();
+
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

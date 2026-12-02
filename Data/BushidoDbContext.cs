@@ -19,29 +19,54 @@ namespace Bushido.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+
 	    modelBuilder.Entity<EventoKohai>(entity =>
 	    {
 		entity.HasKey(e => new { e.EventoId, e.KohaiId });
 
-		entity.HasOne(e => e.Evento)
-		    .WithMany(e => e.EventoKohais)
-		    .HasForeignKey(e => e.EventoId)
-		    .OnDelete(DeleteBehavior.Cascade);
+		entity.HasOne(e => e.Evento).WithMany(ev => ev.EventoKohais)
+		    .HasForeignKey(e => e.EventoId).OnDelete(DeleteBehavior.Cascade);
 
-		entity.HasOne(e => e.Kohai)
-		    .WithMany(k => k.EventoKohais)
-		    .HasForeignKey(e => e.KohaiId)
-		    .OnDelete(DeleteBehavior.Cascade);
+		entity.HasOne(e => e.Kohai).WithMany(k => k.EventoKohais)
+		    .HasForeignKey(e => e.KohaiId).OnDelete(DeleteBehavior.Restrict);
 	    });
 
+	    modelBuilder.Entity<CategoriaEvento>(entity =>
+	    {
+		entity.HasKey(e => new { e.EventoId, e.CategoriaId });
 
-            modelBuilder.Entity<CategoriaEvento>()
-                .HasOne(x => x.Evento).WithMany(x => x.CategoriaEventos)
-                .HasForeignKey(x => x.EventoId).OnDelete(DeleteBehavior.Cascade);
+		entity.HasOne(e => e.Evento).WithMany(ev => ev.CategoriaEventos)
+		    .HasForeignKey(e => e.EventoId).OnDelete(DeleteBehavior.Cascade);
 
-            modelBuilder.Entity<CategoriaEvento>()
-                .HasOne(x => x.Categoria).WithMany(x => x.CategoriaEventos)
-                .HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Cascade);
+		entity.HasOne(e => e.Categoria).WithMany(c => c.CategoriaEventos)
+		    .HasForeignKey(e => e.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+	    });
+
+	    modelBuilder.Entity<InscricaoCategoria>(entity =>
+	    {
+		entity.HasKey(e => new { e.EventoId, e.KohaiId, e.CategoriaId });
+
+		entity.HasOne(e => e.EventoKohai)
+		    .WithMany(ek => ek.Inscricoes)
+		    .HasForeignKey(e => new { e.EventoId, e.KohaiId })
+		    .OnDelete(DeleteBehavior.Cascade);
+
+		entity.HasOne(e => e.CategoriaEvento)
+		    .WithMany(ce => ce.Inscricoes)
+		    .HasForeignKey(e => new { e.EventoId, e.CategoriaId })
+		    .OnDelete(DeleteBehavior.Restrict);
+	    });
+
+	    modelBuilder.Entity<Sexo>(entity =>
+	    {
+		entity.HasKey(e => e.Id);
+		entity.HasIndex(e => e.Nome).IsUnique();
+
+		entity.HasData(
+		    new Sexo { Id = 1, Nome = "Masculino" },
+		    new Sexo { Id = 2, Nome = "Feminino" });
+	    });
+
 
             modelBuilder.Entity<EventoVenda>()
                 .HasOne(x => x.Venda).WithMany(x => x.EventoVendas)

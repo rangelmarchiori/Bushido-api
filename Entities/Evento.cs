@@ -33,11 +33,12 @@ namespace Bushido.Entities
         [Column("valor")]
         public decimal Valor { get; set; }
 
-	public ICollection<EventoKohai> EventoKohais { get; set; } = new List<EventoKohai>();
-	public ICollection<CategoriaEvento> CategoriaEventos { get; set; } = new List<CategoriaEvento>();
+	public virtual ICollection<EventoKohai> EventoKohais { get; set; } = new List<EventoKohai>();
+	public virtual ICollection<CategoriaEvento> CategoriaEventos { get; set; } = new List<CategoriaEvento>();
+	public virtual ICollection<Kumite> Kumites { get; set; } = new List<Kumite>();
+	public virtual ICollection<ChaveKata> ChavesKata { get; set; } = new List<ChaveKata>();
 	public ICollection<EventoVenda> EventoVendas { get; set; } = new List<EventoVenda>();
-	public ICollection<Kumite> Kumites { get; set; } = new List<Kumite>();
-	public ICollection<Kata> Katas { get; set; } = new List<Kata>();
+
 
     }
 }

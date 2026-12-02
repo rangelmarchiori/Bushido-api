@@ -1,17 +1,17 @@
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Bushido.Entities
 {
-    [Table("categoria_evento"), PrimaryKey(nameof(CategoriaId), nameof(EventoId))]
+    [Table("categoria_evento")]
     public class CategoriaEvento
     {
-        [Column("categoria_fk")]
-        public int CategoriaId { get; set; }
-        public Categoria Categoria { get; set; } = null!;
+	[Column("evento_fk")]    public int EventoId { get; set; }
+	[Column("categoria_fk")] public int CategoriaId { get; set; }
 
-        [Column("evento_fk")]
-        public int EventoId { get; set; }
-        public Evento Evento { get; set; } = null!;
+	public virtual Evento Evento { get; set; } = null!;
+	public virtual Categoria Categoria { get; set; } = null!;
+
+	public virtual ICollection<InscricaoCategoria> Inscricoes { get; set; } = new List<InscricaoCategoria>();
     }
+
 }

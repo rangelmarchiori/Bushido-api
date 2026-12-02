@@ -25,14 +25,23 @@ namespace Bushido.Services
 
         public async Task<Kohai> Create(KohaiDto data)
         {
-            var kohai = _mapper.Map<Kohai>(data);
+	    var nomeSexo = data.SexoBiologico?.Trim() ?? string.Empty;
 
-            if (kohai.CategoriaId is null)
-                kohai.CategoriaId = await ResolverCategoria(kohai);
+	    var sexo = await _context.Sexos
+		.FirstOrDefaultAsync(s => s.Nome == nomeSexo)
+		?? throw new InvalidOperationException(
+		    $"Sexo biológico '{data.SexoBiologico}' inválido. Use 'Masculino' ou 'Feminino'.");
 
-            await _context.Kohais.AddAsync(kohai);
-            await _context.SaveChangesAsync();
-            return kohai;
+	    var kohai = _mapper.Map<Kohai>(data);
+
+	    kohai.SexoId = sexo.Id;
+
+	    if (kohai.CategoriaId is null)
+		kohai.CategoriaId = await ResolverCategoria(kohai);
+
+	    await _context.Kohais.AddAsync(kohai);
+	    await _context.SaveChangesAsync();
+	    return kohai;
         }
 
 	public async Task<Kohai> VincularCategoria(int kohaiId, int categoriaId, bool forcar = false)
@@ -43,35 +52,52 @@ namespace Bushido.Services
 	    var categoria = await _context.Categorias.FirstOrDefaultAsync(x => x.Id == categoriaId)
 		?? throw new KeyNotFoundException($"Categoria {categoriaId} não encontrada");
 
-	    if (kohai.CategoriaId == categoriaId)
-		return kohai;
-
-	    var emLuta = await _context.Kumites.AnyAsync(k =>
-							 (k.Kohai1Id == kohaiId || k.Kohai2Id == kohaiId) && k.Status == "Pendente");
-
-	    if (emLuta)
-		throw new InvalidOperationException(
-		    "Atleta possui luta pendente. Finalize ou exclua a chave antes de trocar de categoria.");
-
 	    if (!forcar)
 	    {
-		if (!string.Equals(kohai.Faixa?.Trim(), categoria.Faixa?.Trim(),
-				   StringComparison.OrdinalIgnoreCase))
-		    throw new InvalidOperationException(
-			$"Faixa do atleta ({kohai.Faixa}) difere da categoria ({categoria.Faixa}). " +
-			"force caso nescessario");
+		var erros = new List<string>();
+		var idade = CalcularIdade(kohai.DataNascimento);
 
-		if (categoria.PesoMin is not null && kohai.Peso < categoria.PesoMin.Value)
-		    throw new InvalidOperationException(
-			$"Peso {kohai.Peso} kg abaixo do mínimo {categoria.PesoMin} kg da categoria.");
+		if (categoria.Idade != idade)
+		    erros.Add($"idade (atleta {idade}, categoria {categoria.Idade})");
 
-		if (categoria.PesoMax is not null && kohai.Peso > categoria.PesoMax.Value)
+		if (categoria.Faixa != kohai.Faixa)
+		    erros.Add($"faixa (atleta {kohai.Faixa}, categoria {categoria.Faixa})");
+
+		if (kohai.Peso < categoria.PesoMin || kohai.Peso > categoria.PesoMax)
+		    erros.Add($"peso (atleta {kohai.Peso} kg, categoria {categoria.PesoMin}–{categoria.PesoMax} kg)");
+
+		if (!string.IsNullOrEmpty(categoria.SexoBiologico)
+		    && categoria.SexoBiologico != "Unissex"
+		    && categoria.SexoBiologico != kohai.SexoBiologico)
+		    erros.Add($"sexo (atleta {kohai.SexoBiologico}, categoria {categoria.SexoBiologico})");
+
+		if (erros.Count > 0)
 		    throw new InvalidOperationException(
-			$"Peso {kohai.Peso} kg acima do máximo {categoria.PesoMax} kg da categoria.");
+			$"Categoria incompatível — divergência em: {string.Join("; ", erros)}");
 	    }
 
 	    kohai.CategoriaId = categoriaId;
-	    _context.Kohais.Update(kohai);
+	    var eventosInscritos = await _context.EventoKohais
+		.Where(ek => ek.KohaiId == kohaiId)
+		.Select(ek => new { ek.EventoId, ek.CategoriaId })
+		.ToListAsync();
+
+	    if (eventosInscritos.Count > 0)
+	    {
+
+		if (eventosInscritos.Any(e => e.CategoriaId != categoriaId))
+		{
+		    var nomes = await _context.Eventos
+			.Where(e => eventosInscritos.Select(x => x.EventoId).Contains(e.Id))
+			.Select(e => e.Nome)
+			.ToListAsync();
+
+		    throw new InvalidOperationException(
+			$"Atleta {kohai.Nome} já está inscrito em: {string.Join(", ", nomes)}. " +
+			"Cancele a inscrição antes de trocar de categoria.");
+		}
+	    }
+
 	    await _context.SaveChangesAsync();
 	    return kohai;
 	}

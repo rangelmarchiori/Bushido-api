@@ -35,9 +35,12 @@ namespace Bushido.Entities
 
         [Column("altura")]
         public double Altura { get; set; }
+	[Column("sexo_biologico_fk")] public int SexoId { get; set; }
+	public virtual Sexo Sexo { get; set; } = null!;
 
-        [Column("sexo_biologico")]
-        public string SexoBiologico { get; set; } = string.Empty;
+	public virtual ICollection<EventoKohai> EventoKohais { get; set; } = new List<EventoKohai>();
+
+	
 
         [Column("categoria_fk")]
         public int? CategoriaId { get; set; }

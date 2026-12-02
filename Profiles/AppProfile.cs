@@ -27,10 +27,15 @@ namespace Bushido.Profiles
                 .ForMember(d => d.TotalKohais,
                            o => o.MapFrom(s => s.EventoKohais.Count));
 
-	    CreateMap<CategoriaDto, Categoria>();
-	    CreateMap<CategoriaUpdateDto, Categoria>();
-	    CreateMap<Categoria, CategoriaResponseDto>()
-		.ForMember(d => d.TotalKohais, o => o.MapFrom(s => s.Kohais.Count));
+	    CreateMap<Categoria, CategoriaDto>()
+		.ForMember(d => d.SexoBiologico, o => o.MapFrom(s => s.Sexo.Nome));
+
+	    CreateMap<CategoriaCreateDto, Categoria>()
+		.ForMember(d => d.Sexo, o => o.Ignore())
+		.ForMember(d => d.SexoId, o => o.MapFrom(s => s.SexoId));
+
+	    CreateMap<CategoriaUpdateDto, Categoria>()
+		.ForMember(d => d.Sexo, o => o.Ignore());
 
 	    CreateMap<PagamentoDto, Pagamento>();
 
