@@ -1,6 +1,7 @@
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
 using Bushido.Data;
+using Bushido.Dtos;
 using Bushido.Dtos.Responses;
 using Bushido.Services;
 using Microsoft.AspNetCore.Mvc;

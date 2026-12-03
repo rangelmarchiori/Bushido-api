@@ -130,5 +130,42 @@ namespace Bushido.Services
                 .Select(x => x.Kohai)
                 .ProjectTo<KohaiResponseDto>(_mapper.ConfigurationProvider)
                 .ToListAsync();
+
+
+	public async Task Excluir(int eventoId)
+	{
+	    var evento = await _context.Eventos.FirstOrDefaultAsync(e => e.Id == eventoId)
+		?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado.");
+
+	    using var tx = await _context.Database.BeginTransactionAsync();
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM luta_kumite WHERE kumite_fk IN " +
+		$"(SELECT id FROM kumites WHERE evento_fk = {eventoId})");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM kumites WHERE evento_fk = {eventoId}");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM luta_kata WHERE chave_kata_fk IN " +
+		$"(SELECT id FROM chave_kata WHERE evento_fk = {eventoId})");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM chave_kata WHERE evento_fk = {eventoId}");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM inscricao_categoria WHERE evento_fk = {eventoId}");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM evento_kohai WHERE evento_fk = {eventoId}");
+
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM categoria_evento WHERE evento_fk = {eventoId}");
+
+	    _context.Eventos.Remove(evento);
+	    await _context.SaveChangesAsync();
+	    await tx.CommitAsync();
+	}
     }
+    
 }

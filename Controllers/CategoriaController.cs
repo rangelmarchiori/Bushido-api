@@ -7,75 +7,73 @@ namespace Bushido.Controllers
 {
     [ApiController]
     [Route("categorias")]
-    public class CategoriaController(CategoriaService service) : ControllerBase
+    public class CategoriaController : ControllerBase
     {
-        private readonly CategoriaService _service = service;
+        private readonly CategoriaService _service;
+
+        public CategoriaController(CategoriaService service) => _service = service;
 
         [HttpGet]
-        [ProducesResponseType(typeof(ICollection<CategoriaResponseDto>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> FindAll()
-        {
-            try { return Ok(await _service.FindAll()); }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
+        public async Task<IActionResult> GetAll()
+            => Ok(await _service.GetAll());
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> FindById(int id)
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
         {
             try
             {
-                var categoria = await _service.FindById(id);
-                if (categoria is null)
-                    return NotFound(new { Mensagem = $"Categoria {id} não encontrada" });
-                return Ok(categoria);
+                return Ok(await _service.GetById(id));
             }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create(CategoriaDto data)
+        public async Task<IActionResult> Create(CategoriaCreateDto dto)
         {
             try
             {
-                var criada = await _service.Create(data);
-                return CreatedAtAction(nameof(FindById), new { id = criada.Id },
-                    new { Mensagem = "Categoria cadastrada com sucesso", Id = criada.Id });
+                var criada = await _service.Create(dto);
+                return CreatedAtAction(nameof(GetById),
+                    new { id = criada.Id }, criada);
             }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
         }
 
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, CategoriaUpdateDto data)
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(int id, CategoriaUpdateDto dto)
         {
             try
             {
-                await _service.Update(id, data);
-                return Ok(new { Mensagem = $"Categoria {id} atualizada com sucesso" });
+                return Ok(await _service.Update(id, dto));
             }
-            catch (Exception ex) when (ex.Message.Contains("não encontrada"))
+            catch (KeyNotFoundException ex)
             {
-                return NotFound(new { Mensagem = ex.Message });
+                return NotFound(new MensagemDto(ex.Message));
             }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
             try
             {
                 await _service.Delete(id);
-                return Ok(new { Mensagem = $"Categoria {id} excluída com sucesso" });
+                return Ok(new MensagemDto($"Categoria {id} excluída."));
             }
-            catch (Exception ex) when (ex.Message.Contains("não encontrada"))
+            catch (KeyNotFoundException ex)
             {
-                return NotFound(new { Mensagem = ex.Message });
+                return NotFound(new MensagemDto(ex.Message));
             }
-            catch (Exception ex) when (ex.Message.Contains("vinculados"))
-            {
-                return Conflict(new { Mensagem = ex.Message });
-            }
-            catch (Exception ex) { return Problem(ex.Message); }
         }
     }
 }

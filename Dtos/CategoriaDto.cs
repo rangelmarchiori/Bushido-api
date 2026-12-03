@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Bushido.Dtos
 {
-    public class CategoriaDto
+    public class CategoriaCreateDto
     {
         [Required(ErrorMessage = "O campo 'nome' é obrigatório")]
         public required string Nome { get; set; }
@@ -17,6 +17,6 @@ namespace Bushido.Dtos
 	
 
     }
+    public class CategoriaUpdateDto : CategoriaCreateDto { }
 
-    public class CategoriaUpdateDto : CategoriaDto { }
 }

@@ -47,7 +47,7 @@ namespace Bushido.Entities
         public virtual Categoria? Categoria { get; set; }
 
 
-        public ICollection<EventoKohai> EventoKohais { get; set; } = new List<EventoKohai>();
+
 	public ICollection<Venda> Vendas { get; set; } = new List<Venda>();
 
     }

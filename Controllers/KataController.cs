@@ -6,67 +6,68 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bushido.Controllers
 {
     [ApiController]
-    [Route("katas")]
-    public class KataController(KataService service) : ControllerBase
+    [Route("eventos/{eventoId:int}/categorias/{categoriaId:int}/kata")]
+    public class KataController : ControllerBase
     {
-        private readonly KataService _service = service;
+        private readonly KataService _service;
 
-        [HttpGet]
-        public async Task<IActionResult> FindAll()
-        {
-            try { return Ok(await _service.FindAll()); }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
-
-        [HttpGet("{id}")]
-        public async Task<IActionResult> FindById(int id)
-        {
-            try
-            {
-                var kata = await _service.FindById(id);
-                if (kata is null) return NotFound(new { Mensagem = $"Kata {id} não encontrado" });
-                return Ok(kata);
-            }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
-
+        public KataController(KataService service) => _service = service;
 
         [HttpPost]
-        public async Task<IActionResult> Create(KataDto data)
+        public async Task<IActionResult> Gerar(int eventoId, int categoriaId)
         {
             try
             {
-                var criado = await _service.Create(data);
-                return CreatedAtAction(nameof(FindById), new { id = criado.Id },
-                    new { Mensagem = "Kata cadastrado com sucesso", Id = criado.Id });
+                return Ok(await _service.GerarChave(eventoId, categoriaId));
             }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
         }
 
-[HttpPost("evento/{eventoId}/categoria/{categoriaId}/gerar")]
-public async Task<IActionResult> GerarChave(int eventoId, int categoriaId, [FromQuery] string chave)
-{
-    try
-    {
-        var kata = await _service.GerarChave(eventoId, categoriaId, chave);
-        return Ok(new { Mensagem = "Chave de kata gerada com sucesso", kata.Id, kata.Chave });
-    }
-    catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-    catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
-    catch (Exception ex) { return Problem(ex.Message); }
-}
+        [HttpGet]
+        public async Task<IActionResult> Obter(int eventoId, int categoriaId)
+        {
+            try
+            {
+                return Ok(await _service.Obter(eventoId, categoriaId));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
+        }
 
-[HttpDelete("{id}/chave")]
-public async Task<IActionResult> LimparChave(int id)
-{
-    try
-    {
-        await _service.LimparChave(id);
-        return Ok(new { Mensagem = "Chave removida; pode gerar novamente" });
-    }
-    catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-    catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
-    catch (Exception ex) { return Problem(ex.Message); }
-}
+        [HttpPut("lutas/{lutaId:int}")]
+        public async Task<IActionResult> Resultado(int lutaId, ResultadoKataDto dto)
+        {
+            try
+            {
+                return Ok(await _service.RegistrarResultado(lutaId, dto));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
+        }
+
+        [HttpDelete]
+        public async Task<IActionResult> Excluir(int eventoId, int categoriaId)
+        {
+            try
+            {
+                await _service.Excluir(eventoId, categoriaId);
+                return Ok(new MensagemDto("Chave de kata excluída."));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
+        }
     }
 }

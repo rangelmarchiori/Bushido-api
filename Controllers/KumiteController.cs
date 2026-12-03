@@ -6,124 +6,69 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bushido.Controllers
 {
     [ApiController]
-    [Route("kumites")]
-    public class KumiteController(KumiteService service) : ControllerBase
+    [Route("eventos/{eventoId:int}/categorias/{categoriaId:int}/kumite")]
+    public class KumiteController : ControllerBase
     {
-        private readonly KumiteService _service = service;
+        private readonly KumiteService _service;
 
-    
-        [HttpGet("evento/{eventoId}")]
-        public async Task<IActionResult> FindByEvento(int eventoId)
-        {
-            try { return Ok(await _service.FindByEvento(eventoId)); }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
-
+        public KumiteController(KumiteService service) => _service = service;
 
         [HttpPost]
-
-        public async Task<IActionResult> Create(KumiteDto data)
+        public async Task<IActionResult> Gerar(int eventoId, int categoriaId)
         {
             try
             {
-                var criado = await _service.Create(data);
-
-                return CreatedAtAction(nameof(FindByEvento),
-                    new { eventoId = criado.EventoId },
-                    new
-                    {
-                        Mensagem = "Luta cadastrada com sucesso",
-                        criado.Id,
-                        criado.Tipo,
-                        criado.Fase,
-                        criado.Posicao
-                    });
+                return Ok(await _service.GerarChave(eventoId, categoriaId));
             }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (InvalidOperationException ex) { return BadRequest(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
         }
 
-        [HttpPut("{id}/tipo")] 
-        public async Task<IActionResult> AtualizarTipo(int id, TipoKumiteDto data)
+        [HttpGet]
+        public async Task<IActionResult> Obter(int eventoId, int categoriaId)
         {
             try
             {
-                var kumite = await _service.AtualizarTipo(id, data.Tipo);
-                return Ok(new { Mensagem = $"Tipo da luta {id} alterado para '{kumite.Tipo}'" });
+                return Ok(await _service.Obter(eventoId, categoriaId));
             }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
         }
 
-   
-        [HttpPost("evento/{eventoId}/categoria/{categoriaId}/gerar")]
-        public async Task<IActionResult> GerarChave(
-            int eventoId,
-            int categoriaId,
-            [FromQuery] string tipo = "Eliminatória")
+        [HttpPut("lutas/{lutaId:int}")]
+        public async Task<IActionResult> Resultado(int lutaId, ResultadoKumiteDto dto)
         {
             try
             {
-                var lutas = await _service.GerarChave(eventoId, categoriaId, tipo);
-
-                return Ok(new
-                {
-                    Mensagem = $"Chave gerada com {lutas.Count} luta(s)",
-                    Tipo = tipo,
-                    TotalLutas = lutas.Count,
-                    Lutas = lutas.Select(l => new
-                    {
-                        l.Id,
-                        l.Tipo,
-                        l.Fase,
-                        l.Posicao,
-                        l.Kohai1Id,
-                        l.Kohai2Id,
-                        l.VencedorId,
-                        l.Status
-                    })
-                });
+                return Ok(await _service.RegistrarResultado(
+                    lutaId, dto.VencedorLado, dto.PlacarA, dto.PlacarB));
             }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new MensagemDto(ex.Message));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new MensagemDto(ex.Message));
+            }
         }
 
-        [HttpPut("{id}/resultado")]
-        public async Task<IActionResult> RegistrarResultado(int id, ResultadoKumiteDto data)
+        [HttpDelete]
+        public async Task<IActionResult> Excluir(int eventoId, int categoriaId)
         {
             try
             {
-                var luta = await _service.RegistrarResultado(id, data.VencedorId);
-
-                return Ok(new
-                {
-                    Mensagem = $"Resultado da luta {id} registrado",
-                    LutaId = luta.Id,
-                    VencedorId = luta.VencedorId,
-                    luta.Status
-                });
+                await _service.Excluir(eventoId, categoriaId);
+                return Ok(new MensagemDto("Chave de kumite excluída."));
             }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (InvalidOperationException ex) { return BadRequest(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
-
-     
-        [HttpDelete("evento/{eventoId}/categoria/{categoriaId}")]
-        public async Task<IActionResult> DeleteChave(int eventoId, int categoriaId)
-        {
-            try
+            catch (KeyNotFoundException ex)
             {
-                await _service.DeleteChave(eventoId, categoriaId);
-                return Ok(new { Mensagem = "Chave excluída com sucesso" });
+                return NotFound(new MensagemDto(ex.Message));
             }
-            catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
-            catch (InvalidOperationException ex) { return Conflict(new { Mensagem = ex.Message }); }
-            catch (Exception ex) { return Problem(ex.Message); }
         }
     }
 }

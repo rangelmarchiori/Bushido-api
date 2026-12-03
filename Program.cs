@@ -17,20 +17,16 @@ builder.Services.AddDbContext<BushidoDbContext>(options =>
     options.UseMySql(connectionString, serverVersion));
 
 // AutoMapper
-builder.Services.AddAutoMapper(config => config.AddProfile<AppProfile>());
+builder.Services.AddAutoMapper(config => config.AddProfile<MappingProfile>());
 
 // Services
 builder.Services.AddScoped<KohaiService>();
-builder.Services.AddScoped<EventoService>();
-builder.Services.AddScoped<CategoriaService>();
-builder.Services.AddScoped<VendaService>();
 builder.Services.AddScoped<CategoriaService>();
 builder.Services.AddScoped<EventoService>();
-builder.Services.AddScoped<VendaService>();
-builder.Services.AddScoped<KataService>();
-builder.Services.AddScoped<KumiteService>();
 builder.Services.AddScoped<CategoriaEventoService>();
-
+builder.Services.AddScoped<InscricaoCategoriaService>();
+builder.Services.AddScoped<KumiteService>();
+builder.Services.AddScoped<KataService>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

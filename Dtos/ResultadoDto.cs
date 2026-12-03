@@ -21,7 +21,6 @@ namespace Bushido.Dtos
         public decimal[] NotasB { get; set; } = Array.Empty<decimal>();
     }
 
-
     public class ResultadoRegistradoDto
     {
         public string Mensagem { get; set; } = "Resultado registrado.";

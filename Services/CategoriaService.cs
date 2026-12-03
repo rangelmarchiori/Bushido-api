@@ -1,5 +1,4 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
 using Bushido.Data;
 using Bushido.Dtos;
 using Bushido.Dtos.Responses;
@@ -8,67 +7,88 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bushido.Services
 {
-    public class CategoriaService(BushidoDbContext context, IMapper mapper)
+    public class CategoriaService
     {
-        private readonly BushidoDbContext _context = context;
-        private readonly IMapper _mapper = mapper;
+        private readonly BushidoDbContext _context;
+        private readonly IMapper _mapper;
 
-        public async Task<ICollection<CategoriaResponseDto>> FindAll()
-            => await _context.Categorias
-                .ProjectTo<CategoriaResponseDto>(_mapper.ConfigurationProvider)
-                .ToListAsync();
-
-        public async Task<CategoriaResponseDto?> FindById(int id)
-            => await _context.Categorias
-                .ProjectTo<CategoriaResponseDto>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-        public async Task<Categoria> Create(CategoriaDto data)
+        public CategoriaService(BushidoDbContext context, IMapper mapper)
         {
-            await ValidarDuplicidade(data);
-
-            var categoria = _mapper.Map<Categoria>(data);
-            await _context.Categorias.AddAsync(categoria);
-            await _context.SaveChangesAsync();
-            return categoria;
+            _context = context;
+            _mapper = mapper;
         }
 
-        public async Task<Categoria> Update(int id, CategoriaUpdateDto data)
+        public async Task<List<CategoriaResponseDto>> GetAll()
         {
-            var categoria = await _context.Categorias.FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new Exception("Categoria não encontrada");
+            var lista = await _context.Categorias.AsNoTracking()
+                .Include(c => c.Sexo)
+                .OrderBy(c => c.Idade).ThenBy(c => c.SexoId).ThenBy(c => c.PesoMin)
+                .ToListAsync();
 
-            await ValidarDuplicidade(data, id);
+            return _mapper.Map<List<CategoriaResponseDto>>(lista);
+        }
 
-            _mapper.Map(data, categoria);
-            _context.Categorias.Update(categoria);
+        public async Task<CategoriaResponseDto> GetById(int id)
+        {
+            var cat = await _context.Categorias.AsNoTracking()
+                .Include(c => c.Sexo)
+                .FirstOrDefaultAsync(c => c.Id == id)
+                ?? throw new KeyNotFoundException($"Categoria {id} não encontrada.");
+
+            return _mapper.Map<CategoriaResponseDto>(cat);
+        }
+
+        public async Task<CategoriaResponseDto> Create(CategoriaCreateDto dto)
+        {
+            if (dto.PesoMax < dto.PesoMin)
+                throw new InvalidOperationException(
+                    "Peso máximo não pode ser menor que o mínimo.");
+
+            if (!await _context.Sexos.AnyAsync(s => s.Id == dto.SexoId))
+                throw new InvalidOperationException($"Sexo {dto.SexoId} não existe.");
+
+            var duplicada = await _context.Categorias.AnyAsync(c =>
+                c.Idade == dto.Idade && c.Faixa == dto.Faixa && c.SexoId == dto.SexoId
+                && c.PesoMin == dto.PesoMin && c.PesoMax == dto.PesoMax);
+
+            if (duplicada)
+                throw new InvalidOperationException(
+                    "Já existe uma categoria com esses critérios.");
+
+            var cat = _mapper.Map<Categoria>(dto);
+            await _context.Categorias.AddAsync(cat);
             await _context.SaveChangesAsync();
-            return categoria;
+
+            return await GetById(cat.Id);
+        }
+
+        public async Task<CategoriaResponseDto> Update(int id, CategoriaUpdateDto dto)
+        {
+            var cat = await _context.Categorias
+                .FirstOrDefaultAsync(c => c.Id == id)
+                ?? throw new KeyNotFoundException($"Categoria {id} não encontrada.");
+
+            if (dto.PesoMax < dto.PesoMin)
+                throw new InvalidOperationException(
+                    "Peso máximo não pode ser menor que o mínimo.");
+
+            if (!await _context.Sexos.AnyAsync(s => s.Id == dto.SexoId))
+                throw new InvalidOperationException($"Sexo {dto.SexoId} não existe.");
+
+            _mapper.Map(dto, cat);
+            await _context.SaveChangesAsync();
+
+            return await GetById(cat.Id);
         }
 
         public async Task Delete(int id)
         {
-            var categoria = await _context.Categorias
-                .Include(x => x.Kohais)
-                .FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new Exception("Categoria não encontrada");
+            var cat = await _context.Categorias
+                .FirstOrDefaultAsync(c => c.Id == id)
+                ?? throw new KeyNotFoundException($"Categoria {id} não encontrada.");
 
-            if (categoria.Kohais.Count > 0)
-                throw new Exception("Não é possível excluir: existem kohais vinculados a esta categoria");
-
-            _context.Categorias.Remove(categoria);
+            _context.Categorias.Remove(cat);
             await _context.SaveChangesAsync();
-        }
-
-        private async Task ValidarDuplicidade(CategoriaDto data, int? idIgnorar = null)
-        {
-            var existe = await _context.Categorias.AnyAsync(c =>
-                c.Faixa == data.Faixa &&
-                c.Idade == data.Idade &&
-                (idIgnorar == null || c.Id != idIgnorar));
-
-            if (existe)
-                throw new Exception($"Já existe categoria de faixa {data.Faixa} com idade {data.Idade}");
         }
     }
 }

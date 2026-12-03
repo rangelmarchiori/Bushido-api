@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Bushido.DTOs
+namespace Bushido.Dtos
 {
     public class SexoDto
     {

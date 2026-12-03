@@ -25,10 +25,4 @@ namespace Bushido.Dtos
         public required string Tipo { get; set; }
     }
 
-    public class ResultadoKumiteDto
-    {
-        [Required(ErrorMessage = "Informe o vencedor da luta")]
-        [Range(1, int.MaxValue, ErrorMessage = "vencedorId inválido")]
-        public int VencedorId { get; set; }
-    }
 }

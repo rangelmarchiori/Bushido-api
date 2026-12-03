@@ -93,12 +93,29 @@ namespace Bushido.Controllers
             catch (KeyNotFoundException ex) { return NotFound(new { Mensagem = ex.Message }); }
             catch (Exception ex) { return Problem(ex.Message); }
         }
+	[HttpGet("{id:int}/kohais")]
+	public async Task<IActionResult> ListarInscritos(int id)
+	{
+	    var lista = await _context.EventoKohais.AsNoTracking()
+		.Where(ek => ek.EventoId == id)
+		.Select(ek => new EventoKohaiResponseDto
+		{
+            KohaiId = ek.KohaiId,
+            Identificacao = ek.Identificacao,
+            Status = ek.Status,
+            Nome = ek.Kohai.Nome,
+            Dojo = ek.Kohai.Dojo,
+            Categorias = ek.Inscricoes.Select(i => new InscricaoResumoDto
+            {
+                Id = i.Id,
+                CategoriaId = i.CategoriaId,
+                Nome = i.CategoriaEvento.Categoria.Nome
+            }).ToList()
+		})
+		.ToListAsync();
 
-        [HttpGet("{id}/kohais")]
-        public async Task<IActionResult> ListarInscritos(int id)
-        {
-            try { return Ok(await _service.ListarInscritos(id)); }
-            catch (Exception ex) { return Problem(ex.Message); }
-        }
+	    return Ok(lista);
+	}
+
     }
 }

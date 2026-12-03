@@ -1,325 +1,229 @@
-using AutoMapper;
-using AutoMapper.QueryableExtensions;
 using Bushido.Data;
 using Bushido.Dtos;
 using Bushido.Dtos.Responses;
 using Bushido.Entities;
+using Bushido.Lib;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bushido.Services
 {
-    public class KumiteService(BushidoDbContext context, IMapper mapper)
+    public class KumiteService
     {
-        private readonly BushidoDbContext _context = context;
-        private readonly IMapper _mapper = mapper;
+        private readonly BushidoDbContext _context;
 
-    
+        public KumiteService(BushidoDbContext context) => _context = context;
 
-        public async Task<ICollection<KumiteResponseDto>> FindByEvento(int eventoId)
+        public async Task<ChaveGeradaDto> GerarChave(int eventoId, int categoriaId)
         {
-            if (!await _context.Eventos.AnyAsync(x => x.Id == eventoId))
-                throw new KeyNotFoundException($"Evento {eventoId} não encontrado");
-
-            return await _context.Kumites
-                .Where(x => x.EventoId == eventoId)
-                .OrderBy(x => x.CategoriaId).ThenBy(x => x.Fase).ThenBy(x => x.Posicao)
-                .ProjectTo<KumiteResponseDto>(_mapper.ConfigurationProvider)
-                .ToListAsync();
-        }
-
-        public async Task<ICollection<KumiteResponseDto>> FindByCategoria(int eventoId, int categoriaId)
-        {
-            if (!await _context.Eventos.AnyAsync(x => x.Id == eventoId))
-                throw new KeyNotFoundException($"Evento {eventoId} não encontrado");
-
-            if (!await _context.Categorias.AnyAsync(x => x.Id == categoriaId))
-                throw new KeyNotFoundException($"Categoria {categoriaId} não encontrada");
-
-            return await _context.Kumites
-                .Where(x => x.EventoId == eventoId && x.CategoriaId == categoriaId)
-                .OrderBy(x => x.Fase).ThenBy(x => x.Posicao)
-                .ProjectTo<KumiteResponseDto>(_mapper.ConfigurationProvider)
-                .ToListAsync();
-        }
-
-        public async Task<KumiteResponseDto?> FindById(int id)
-            => await _context.Kumites
-                .ProjectTo<KumiteResponseDto>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-
-        public async Task<Kumite> Create(KumiteDto data)
-        {
-            if (string.IsNullOrWhiteSpace(data.Tipo))
-                throw new InvalidOperationException("Informe o tipo de luta");
-
-            _ = await _context.Eventos.FirstOrDefaultAsync(x => x.Id == data.EventoId)
-                ?? throw new KeyNotFoundException($"Evento {data.EventoId} não encontrado");
-
-            _ = await _context.Categorias.FirstOrDefaultAsync(x => x.Id == data.CategoriaId)
-                ?? throw new KeyNotFoundException($"Categoria {data.CategoriaId} não encontrada");
-
-            if (data.Kohai1Id is not null &&
-                !await _context.Kohais.AnyAsync(x => x.Id == data.Kohai1Id))
-                throw new KeyNotFoundException($"Kohai {data.Kohai1Id} não encontrado");
-
-            if (data.Kohai2Id is not null &&
-                !await _context.Kohais.AnyAsync(x => x.Id == data.Kohai2Id))
-                throw new KeyNotFoundException($"Kohai {data.Kohai2Id} não encontrado");
-
-            if (data.Kohai1Id is not null && data.Kohai1Id == data.Kohai2Id)
-                throw new InvalidOperationException("Os dois atletas da luta não podem ser o mesmo kohai");
-
-            var kumite = _mapper.Map<Kumite>(data);
-            kumite.Tipo = data.Tipo.Trim();
-            kumite.Status = "Pendente";
-
-            await _context.Kumites.AddAsync(kumite);
-            await _context.SaveChangesAsync();
-            return kumite;
-        }
-
-
-        public async Task<Kumite> AtualizarTipo(int id, string tipo)
-        {
-            if (string.IsNullOrWhiteSpace(tipo))
-                throw new InvalidOperationException("Informe o tipo de luta");
-
-            var kumite = await _context.Kumites.FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new KeyNotFoundException($"Kumite {id} não encontrado");
-
-            if (kumite.Status == "Finalizada")
+            if (!await _context.CategoriaEventos.AnyAsync(ce =>
+                    ce.EventoId == eventoId && ce.CategoriaId == categoriaId))
                 throw new InvalidOperationException(
-                    "Não é possível alterar o tipo de uma luta já finalizada");
+                    $"Categoria {categoriaId} não está vinculada ao evento {eventoId}.");
 
-            kumite.Tipo = tipo.Trim();
-            _context.Kumites.Update(kumite);
-            await _context.SaveChangesAsync();
-            return kumite;
-        }
-
-
-
-        public async Task<Kumite> RegistrarResultado(int id, int vencedorId)
-        {
-            var kumite = await _context.Kumites.FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new KeyNotFoundException($"Kumite {id} não encontrado");
-
-            if (kumite.Kohai1Id is null || kumite.Kohai2Id is null)
-                throw new InvalidOperationException("Luta sem dois atletas definidos (bye não recebe resultado)");
-
-            if (kumite.Status == "Finalizada")
-                throw new InvalidOperationException("Resultado já registrado para esta luta");
-
-            if (vencedorId != kumite.Kohai1Id && vencedorId != kumite.Kohai2Id)
-                throw new InvalidOperationException("Vencedor deve ser um dos dois atletas da luta");
-
-            kumite.VencedorId = vencedorId;
-            kumite.Status = "Finalizada";
-
-            _context.Kumites.Update(kumite);
-            await _context.SaveChangesAsync();
-
-            await AvancarVencedor(kumite);
-            return kumite;
-        }
-
-        // ---------- geração da chave ----------
-
-        public async Task<ICollection<Kumite>> GerarChave(int eventoId, int categoriaId, string tipo)
-        {
-            if (string.IsNullOrWhiteSpace(tipo))
-                throw new InvalidOperationException("Informe o tipo de luta (ex.: Eliminatória)");
-
-            _ = await _context.Eventos.FirstOrDefaultAsync(x => x.Id == eventoId)
-                ?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado");
-
-            _ = await _context.Categorias.FirstOrDefaultAsync(x => x.Id == categoriaId)
-                ?? throw new KeyNotFoundException($"Categoria {categoriaId} não encontrada");
-
-            var jaExiste = await _context.Kumites
-                .AnyAsync(x => x.EventoId == eventoId && x.CategoriaId == categoriaId);
-
-            if (jaExiste)
+            if (await _context.Kumites.AnyAsync(k =>
+                    k.EventoId == eventoId && k.CategoriaId == categoriaId))
                 throw new InvalidOperationException(
-                    "Já existe chave gerada para esta categoria neste evento. Exclua antes de gerar de novo.");
+                    $"A chave de kumite da categoria {categoriaId} no evento " +
+                    $"{eventoId} já foi gerada.");
 
-            var inscritos = await _context.EventoKohais
-                .Where(x => x.EventoId == eventoId && x.Kohai.CategoriaId == categoriaId)
-                .Select(x => x.KohaiId)
+            var inscritos = await _context.Inscricoes
+                .Where(i => i.EventoId == eventoId && i.CategoriaId == categoriaId)
+                .OrderBy(i => i.Id)
+                .Select(i => i.Id)
                 .ToListAsync();
 
             if (inscritos.Count < 2)
                 throw new InvalidOperationException(
-                    $"São necessários ao menos 2 atletas na categoria; há {inscritos.Count}");
+                    $"A categoria {categoriaId} tem {inscritos.Count} atleta(s) " +
+                    "inscrito(s). Só é possível gerar chave com 2 ou mais.");
 
-            var tipoTratado = tipo.Trim();
+            var tamanho = Chaveamento.ProximoPotenciaDe2(inscritos.Count);
 
-   
-            var sorteio = inscritos.OrderBy(_ => Guid.NewGuid()).ToList();
+            var slots = Chaveamento.Distribuir(inscritos.Count)
+                .Select(i => i < 0 ? (int?)null : inscritos[i])
+                .ToArray();
 
-	    var slots = 2;
-	    while (slots < sorteio.Count) slots *= 2;
-
-	    var vagas = slots - sorteio.Count;   
-	    var partidas = slots / 2;            
-
-	    var lutas = new List<Kumite>();
-	    var posicao = 1;
-	    var indice = 0;
-
-	    for (var i = 0; i < partidas; i++)
-	    {
-		int? k1, k2;
-
-		if (i < vagas)          
-		{
-		    k1 = sorteio[indice++];
-		    k2 = null;
-		}
-		else                  
-		{
-		    k1 = sorteio[indice++];
-		    k2 = sorteio[indice++];
-		}
-
-		lutas.Add(new Kumite
-		{
-		    EventoId = eventoId,
-		    CategoriaId = categoriaId,
-		    Tipo = tipoTratado,
-		    Fase = 1,
-		    Posicao = posicao++,
-		    Kohai1Id = k1,
-		    Kohai2Id = k2,
-		    Status = "Pendente"
-		});
-	    }
-
-
-            foreach (var luta in lutas.Where(l => l.Kohai1Id is null ^ l.Kohai2Id is null))
+            var kumite = new Kumite
             {
-                luta.VencedorId = luta.Kohai1Id ?? luta.Kohai2Id;
-                luta.Status = "Bye";
-            }
+                EventoId = eventoId,
+                CategoriaId = categoriaId,
+                GeradaEm = DateTime.Now
+            };
 
-            await _context.Kumites.AddRangeAsync(lutas);
-            await _context.SaveChangesAsync();
+            var lutas = new List<LutaKumite>();
 
-            var classificados = lutas
-                .Select(l => l.VencedorId)
-                .Where(v => v is not null)
-                .Select(v => v!.Value)
-                .ToList();
-
-            await MontarFasesSeguintes(eventoId, categoriaId, tipoTratado, classificados, 2);
-
-            return await _context.Kumites
-                .Where(x => x.EventoId == eventoId && x.CategoriaId == categoriaId)
-                .OrderBy(x => x.Fase).ThenBy(x => x.Posicao)
-                .ToListAsync();
-        }
-
-        private async Task MontarFasesSeguintes(
-            int eventoId, int categoriaId, string tipo, List<int> classificados, int fase)
-        {
-      
-            if (classificados.Count < 2) return;
-
-            var proximas = new List<Kumite>();
-            var posicao = 1;
-
-            for (var i = 0; i < classificados.Count; i += 2)
-            {
-                proximas.Add(new Kumite
+            for (var o = 0; o < tamanho / 2; o++)
+                lutas.Add(new LutaKumite
                 {
-                    EventoId = eventoId,
-                    CategoriaId = categoriaId,
-                    Tipo = tipo,
-                    Fase = fase,
-                    Posicao = posicao++,
-                    Kohai1Id = classificados[i],
-                    Kohai2Id = i + 1 < classificados.Count ? classificados[i + 1] : null,
-                    Status = "Pendente"
+                    Rodada = 1,
+                    Ordem = o,
+                    InscricaoAId = slots[o * 2],
+                    InscricaoBId = slots[o * 2 + 1]
                 });
-            }
 
-         
-            foreach (var luta in proximas.Where(l => l.Kohai1Id is null ^ l.Kohai2Id is null))
+            var rodada = 1;
+            var qtd = tamanho / 2;
+            while (qtd > 1)
             {
-                luta.VencedorId = luta.Kohai1Id ?? luta.Kohai2Id;
-                luta.Status = "Bye";
+                rodada++;
+                qtd /= 2;
+                for (var o = 0; o < qtd; o++)
+                    lutas.Add(new LutaKumite { Rodada = rodada, Ordem = o });
             }
 
-            await _context.Kumites.AddRangeAsync(proximas);
+            foreach (var l in lutas.Where(x => x.Rodada == 1))
+            {
+                if (l.InscricaoAId is not null && l.InscricaoBId is null)
+                {
+                    l.VencedorLado = "A";
+                    l.Status = StatusLuta.Concluida;
+                }
+                else if (l.InscricaoBId is not null && l.InscricaoAId is null)
+                {
+                    l.VencedorLado = "B";
+                    l.Status = StatusLuta.Concluida;
+                }
+                else
+                {
+                    l.Status = StatusLuta.Pronta;
+                }
+            }
+
+            Propagar(lutas);
+
+            kumite.Lutas = lutas;
+            await _context.Kumites.AddAsync(kumite);
             await _context.SaveChangesAsync();
 
-            var avancaram = proximas
-                .Select(l => l.VencedorId)
-                .Where(v => v is not null)
-                .Select(v => v!.Value)
-                .ToList();
-
-            await MontarFasesSeguintes(eventoId, categoriaId, tipo, avancaram, fase + 1);
+            return new ChaveGeradaDto
+            {
+                Mensagem = "Chave de kumite gerada.",
+                Id = kumite.Id,
+                Lutas = lutas.Count
+            };
         }
 
-        private async Task AvancarVencedor(Kumite kumite)
+        public async Task<ResultadoRegistradoDto> RegistrarResultado(
+            int lutaId, string vencedorLado, int? placarA, int? placarB)
         {
-            if (kumite.VencedorId is null) return;
+            var luta = await _context.LutasKumite
+                .FirstOrDefaultAsync(l => l.Id == lutaId)
+                ?? throw new KeyNotFoundException($"Luta {lutaId} não encontrada.");
 
-            var proxima = await _context.Kumites
-                .Where(x => x.EventoId == kumite.EventoId
-                         && x.CategoriaId == kumite.CategoriaId
-                         && x.Fase == kumite.Fase + 1
-                         && x.Posicao == (kumite.Posicao + 1) / 2)
-                .FirstOrDefaultAsync();
+            if (luta.Status == StatusLuta.Aguardando)
+                throw new InvalidOperationException(
+                    "A luta ainda não tem os dois atletas definidos.");
 
-            if (proxima is null) return;  
+            if (luta.Status == StatusLuta.Concluida)
+                throw new InvalidOperationException("A luta já foi concluída.");
 
-            if (proxima.Kohai1Id is null) proxima.Kohai1Id = kumite.VencedorId;
-            else proxima.Kohai2Id = kumite.VencedorId;
+            var lado = (vencedorLado ?? string.Empty).Trim().ToUpperInvariant();
+            if (lado != "A" && lado != "B")
+                throw new InvalidOperationException("Vencedor deve ser 'A' ou 'B'.");
 
-            _context.Kumites.Update(proxima);
-            await _context.SaveChangesAsync();
-        }
+            luta.VencedorLado = lado;
+            luta.PlacarA = placarA;
+            luta.PlacarB = placarB;
+            luta.Status = StatusLuta.Concluida;
 
-        public async Task DeleteChave(int eventoId, int categoriaId)
-        {
-            var lutas = await _context.Kumites
-                .Where(x => x.EventoId == eventoId && x.CategoriaId == categoriaId)
+            var chave = await _context.LutasKumite
+                .Where(l => l.KumiteId == luta.KumiteId)
                 .ToListAsync();
 
-            if (lutas.Count == 0)
-                throw new KeyNotFoundException("Não há chave gerada para esta categoria neste evento");
+            var alvo = chave.FirstOrDefault(l =>
+                l.Rodada == luta.Rodada + 1 && l.Ordem == luta.Ordem / 2);
 
-            if (lutas.Any(x => x.Status == "Finalizada"))
-                throw new InvalidOperationException(
-                    "Não é possível excluir: já existem lutas finalizadas nesta chave");
+            if (alvo is not null)
+            {
+                if (alvo.Status == StatusLuta.Concluida)
+                    throw new InvalidOperationException(
+                        "A luta da rodada seguinte já foi concluída. Refaça a chave.");
 
-            _context.Kumites.RemoveRange(lutas);
+                var v = lado == "A" ? luta.InscricaoAId : luta.InscricaoBId;
+
+                if (luta.Ordem % 2 == 0) alvo.InscricaoAId = v;
+                else                     alvo.InscricaoBId = v;
+
+                if (alvo.InscricaoAId is not null && alvo.InscricaoBId is not null)
+                    alvo.Status = StatusLuta.Pronta;
+            }
+
             await _context.SaveChangesAsync();
+
+            return new ResultadoRegistradoDto
+            {
+                Mensagem = "Resultado registrado.",
+                LutaId = luta.Id,
+                VencedorLado = lado,
+                PlacarA = placarA,
+                PlacarB = placarB
+            };
         }
 
-        public async Task Delete(int id)
+        public async Task<KumiteChaveDto> Obter(int eventoId, int categoriaId)
         {
-            var kumite = await _context.Kumites.FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new KeyNotFoundException($"Kumite {id} não encontrado");
+            var k = await _context.Kumites.AsNoTracking()
+                .Include(x => x.Categoria)
+                .Include(x => x.Lutas).ThenInclude(l => l.InscricaoA)
+                    .ThenInclude(i => i!.EventoKohai.Kohai)
+                .Include(x => x.Lutas).ThenInclude(l => l.InscricaoB)
+                    .ThenInclude(i => i!.EventoKohai.Kohai)
+                .FirstOrDefaultAsync(x =>
+                    x.EventoId == eventoId && x.CategoriaId == categoriaId)
+                ?? throw new KeyNotFoundException(
+                    "Chave de kumite não gerada para esta categoria.");
 
-            if (kumite.Status == "Finalizada")
-                throw new InvalidOperationException(
-                    "Não é possível excluir uma luta já finalizada");
+            var total = k.Lutas.Max(l => l.Rodada);
 
-            var temFaseSeguinte = await _context.Kumites
-                .AnyAsync(x => x.EventoId == kumite.EventoId
-                            && x.CategoriaId == kumite.CategoriaId
-                            && x.Fase > kumite.Fase);
+            return new KumiteChaveDto
+            {
+                Id = k.Id,
+                EventoId = k.EventoId,
+                CategoriaId = k.CategoriaId,
+                Categoria = k.Categoria.Nome,
+                GeradaEm = k.GeradaEm,
 
-            if (temFaseSeguinte)
-                throw new InvalidOperationException(
-                    "Não é possível excluir uma luta de fase anterior; exclua a chave inteira");
+                Rodadas = k.Lutas
+                    .GroupBy(l => l.Rodada)
+                    .OrderBy(g => g.Key)
+                    .Select(g => new KumiteRodadaDto
+                    {
+                        Rodada = g.Key,
+                        Nome = Chaveamento.NomeRodada(g.Key, total),
+                        Lutas = g.OrderBy(l => l.Ordem).Select(l => new LutaKumiteDto
+                        {
+                            Id = l.Id,
+                            Ordem = l.Ordem,
+                            AtletaA = l.InscricaoA is null
+                                ? "—" : l.InscricaoA.EventoKohai.Kohai.Nome,
+                            AtletaB = l.InscricaoB is null
+                                ? "—" : l.InscricaoB.EventoKohai.Kohai.Nome,
+                            VencedorLado = l.VencedorLado,
+                            PlacarA = l.PlacarA,
+                            PlacarB = l.PlacarB,
+                            Status = l.Status.ToString(),
+                            EhBye = l.EhBye
+                        }).ToList()
+                    }).ToList()
+            };
+        }
 
-            _context.Kumites.Remove(kumite);
+        public async Task Excluir(int eventoId, int categoriaId)
+        {
+            var k = await _context.Kumites
+                .FirstOrDefaultAsync(x =>
+                    x.EventoId == eventoId && x.CategoriaId == categoriaId)
+                ?? throw new KeyNotFoundException("Chave não encontrada.");
+
+            _context.Kumites.Remove(k);   
             await _context.SaveChangesAsync();
         }
+
+        private static void Propagar(List<LutaKumite> lutas) => Chaveamento.Propagar(
+            lutas,
+            l => l.Rodada, l => l.Ordem, l => l.Status, l => l.VencedorLado,
+            l => l.InscricaoAId, (l, v) => l.InscricaoAId = v,
+            l => l.InscricaoBId, (l, v) => l.InscricaoBId = v,
+            (l, s) => l.Status = s);
     }
 }
