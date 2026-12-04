@@ -6,5 +6,23 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "dev:all": "concurrently -n api,web -c blue,magenta \"dotnet run --project ..\" \"nest start --watch\""
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "mysql2": "^3.26.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "concurrently": "^10.1.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
   }
 }

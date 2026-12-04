@@ -7,6 +7,8 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
+imports: [DbModule, api_module_1.ApiModule, evento_module_1.EventoModule, atleta_module_1.AtletaModule, categoria_module_1.CategoriaModule, montagem_module_1.MontagemModule, VendaModule, PagamentoModule],
+;
 const common_1 = require("@nestjs/common");
 const api_module_1 = require("./modules/api/api.module");
 const evento_module_1 = require("./modules/evento/evento.module");

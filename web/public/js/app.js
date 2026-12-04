@@ -7,18 +7,29 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 
 
-function fmt(v) {
-  if (v === null || v === undefined || v === "") return "—";
-  if (Array.isArray(v)) return `[${v.length}]`;
-  if (typeof v === "object") return "(…)";
-  if (typeof v === "boolean") return v ? "sim" : "não";
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v))
-    return new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-  return String(v);
-}
+  const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
+  const RE_HORA = /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
 
-function toast(msg, tipo = "ok", ms = 4200) {
-  const box = $("#toasts");
+  function fmt(v) {
+    if (v === null || v === undefined || v === "") return "—";
+    if (Array.isArray(v)) return `[${v.length}]`;
+    if (typeof v === "object") return "(…)";
+    if (typeof v === "boolean") return v ? "sim" : "não";
+    if (typeof v === "string") {
+      if (RE_DATA.test(v)) {
+	const [a, m, d] = v.split("-");
+	return `${d}/${m}/${a}`;
+      }
+      if (RE_HORA.test(v)) return v.slice(0, 5);
+      if (/^\d{4}-\d{2}-\d{2}T/.test(v))
+	return new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    }
+    return String(v);
+  }
+
+
+  function toast(msg, tipo = "ok", ms = 4200) {
+    const box = $("#toasts");
   if (!box) return;
   const d = document.createElement("div");
   d.className = "toast " + tipo;

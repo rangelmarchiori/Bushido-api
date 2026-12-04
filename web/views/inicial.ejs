@@ -1,6 +1,7 @@
 <%- include('partials/header') %>
 <div class="intro"><h1>Bushido</h1><p>Gestão de competições.</p></div>
 <div class="grid">
+  <p>Próximo evento: <%= dateFormat(eventos[0]?.dataInicio) %></p>
   <div class="card"><div class="ct">Eventos</div><div class="cd"><%= eventos %></div></div>
   <div class="card"><div class="ct">Atletas</div><div class="cd"><%= atletas %></div></div>
 </div>

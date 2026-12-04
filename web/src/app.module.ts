@@ -1,3 +1,4 @@
+imports: [DbModule, ApiModule, EventoModule, AtletaModule, CategoriaModule, MontagemModule, VendaModule, PagamentoModule],
 import { Module } from '@nestjs/common';
 import { ApiModule } from './modules/api/api.module';
 import { EventoModule } from './modules/evento/evento.module';
