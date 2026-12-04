@@ -1,0 +1,8 @@
+<%- include('../partials/header') %>
+<div id="conteudo"><div class="vazio">carregando…</div></div>
+<script src="/js/app.js"></script>
+<script>
+ window.Bushido.crud({ endpoint: "/eventos", titulo: "Eventos", singular: "Evento",
+		       desc: "Cadastro dos eventos do campeonato." });
+</script>
+<%- include('../partials/footer') %>

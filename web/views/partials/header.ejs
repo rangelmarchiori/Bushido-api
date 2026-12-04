@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Bushido</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script>window.API_BASE = "http://localhost:5171";</script>
+</head>
+<body data-page="<%= ativo %>">
+  <header><div class="inner">
+    <div class="brand">Bushido</div>
+    <nav>
+      <a href="/" class="<%= ativo === 'inicial' ? 'on' : '' %>">Início</a>
+      <a href="/montagem" class="<%= ativo === 'montagem' ? 'on' : '' %>">Evento</a>
+      <a href="/atletas" class="<%= ativo === 'atleta' ? 'on' : '' %>">Atletas</a>
+      <a href="/categorias" class="<%= ativo === 'categoria' ? 'on' : '' %>">Categorias</a>
+      <a href="/eventos" class="<%= ativo === 'evento' ? 'on' : '' %>">Eventos</a>
+    </nav>
+  </div></header>
+  <main id="conteudo">
