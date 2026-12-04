@@ -5,7 +5,7 @@ namespace Bushido.Dtos
    public class KohaiDto
     {
         [Required] public string Nome { get; set; } = string.Empty;
-        public DateTime DataNascimento { get; set; }
+        public DateOnly DataNascimento { get; set; }
         [Required] public string Faixa { get; set; } = string.Empty;
         [Required] public string SexoBiologico { get; set; } = string.Empty;
         public string Cpf { get; set; } = string.Empty;

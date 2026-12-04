@@ -270,7 +270,7 @@ namespace Bushido.Services
             {
                 if (a[i] > b[i]) va++;
                 else if (b[i] > a[i]) vb++;
-                else return null;   // voto empatado: painel inválido
+                else return null;   
             }
 
             if (va == vb) return null;

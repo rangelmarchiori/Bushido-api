@@ -23,12 +23,14 @@ namespace Bushido.Dtos
 
     public class ResultadoRegistradoDto
     {
-        public string Mensagem { get; set; } = "Resultado registrado.";
-        public int LutaId { get; set; }
-        public string VencedorLado { get; set; } = string.Empty;
-        public int? VotosA { get; set; }
-        public int? VotosB { get; set; }
-        public decimal? MediaA { get; set; }
-        public decimal? MediaB { get; set; }
+	public string Mensagem { get; set; } = "Resultado registrado.";
+	public int LutaId { get; set; }
+	public string VencedorLado { get; set; } = string.Empty;
+	public int? PlacarA { get; set; }     
+	public int? PlacarB { get; set; }     
+	public int? VotosA { get; set; }
+	public int? VotosB { get; set; }
+	public decimal? MediaA { get; set; }
+	public decimal? MediaB { get; set; }
     }
 }

@@ -9,102 +9,74 @@ namespace Bushido.Profiles
     {
         public MappingProfile()
         {
-	    CreateMap<Sexo, SexoResponseDto>();
-            CreateMap<Kohai, KohaiResponseDto>()
-                .ForMember(d => d.CategoriaNome,
-			   o => o.MapFrom(s => s.Categoria.Nome));   
+
+	    CreateMap<Sexo, string>().ConvertUsing(s => s == null ? "" : s.Nome);
+
+	    CreateMap<Categoria, CategoriaResponseDto>()
+		.ForMember(d => d.SexoBiologico, o => o.MapFrom(s => s.Sexo));
+	    CreateMap<Evento, EventoResponseDto>()
+		.ForMember(d => d.TotalKohais, o => o.MapFrom(s => s.EventoKohais.Count));
+
+            CreateMap<DateTime, DateOnly>().ConvertUsing(d => DateOnly.FromDateTime(d));
+            CreateMap<DateOnly, DateTime>().ConvertUsing(d => d.ToDateTime(TimeOnly.MinValue));
+            CreateMap<DateTime?, DateOnly?>().ConvertUsing(d => d.HasValue ? DateOnly.FromDateTime(d.Value) : null);
+            CreateMap<DateOnly?, DateTime?>().ConvertUsing(d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : null);
+
+            CreateMap<Sexo, SexoDto>();
+            CreateMap<Kohai, KohaiResponseDto>();
+
+	    CreateMap<InscricaoCategoria, InscricaoResponseDto>()
+		.ForMember(d => d.Categoria, o => o.MapFrom(s => s.CategoriaEvento.Categoria.Nome))
+		.ForMember(d => d.Faixa,     o => o.MapFrom(s => s.EventoKohai.Kohai.Faixa))
+		.ForMember(d => d.Idade,     o => o.MapFrom(s =>
+							    DateTime.Today.Year - s.EventoKohai.Kohai.DataNascimento.Year))
+		.ForMember(d => d.SexoId,    o => o.Ignore());
 
             CreateMap<KohaiDto, Kohai>()
                 .ForMember(d => d.Id, o => o.Ignore())
                 .ForMember(d => d.Sexo, o => o.Ignore())
-                .ForMember(d => d.SexoId, o => o.Ignore())
+                .ForMember(d => d.SexoId,o => o.Ignore())
                 .ForMember(d => d.Categoria, o => o.Ignore())
+                .ForMember(d => d.CategoriaId, o => o.Ignore())
                 .ForMember(d => d.EventoKohais, o => o.Ignore())
                 .ForMember(d => d.Vendas, o => o.Ignore());
-
-            CreateMap<KohaiUpdateDto, Kohai>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Sexo, o => o.Ignore())
-                .ForMember(d => d.SexoId, o => o.Ignore())
-                .ForMember(d => d.Categoria, o => o.Ignore())
-                .ForMember(d => d.EventoKohais, o => o.Ignore())
-                .ForMember(d => d.Vendas, o => o.Ignore())
-		.ForMember(d => d.CategoriaId,
-			   o => o.Condition(s => s.CategoriaId.HasValue));
-
-      
-            CreateMap<Categoria, CategoriaResponseDto>()
-                .ForMember(d => d.SexoBiologico, o => o.MapFrom(s => s.Sexo.Nome));
 
             CreateMap<CategoriaCreateDto, Categoria>()
                 .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Sexo, o => o.Ignore())
-                .ForMember(d => d.Katas, o => o.Ignore())
-                .ForMember(d => d.Kumites, o => o.Ignore());
+                .ForMember(d => d.Sexo,o => o.Ignore())  
+                .ForMember(d => d.CategoriaEventos, o => o.Ignore())
+                .ForMember(d => d.Kumites,o => o.Ignore())
+                .ForMember(d => d.ChavesKata, o => o.Ignore());
 
             CreateMap<CategoriaUpdateDto, Categoria>()
-                .ForMember(d => d.Id, o => o.Ignore())
+                .ForMember(d => d.Id,o => o.Ignore())
                 .ForMember(d => d.Sexo, o => o.Ignore())
-                .ForMember(d => d.Katas, o => o.Ignore())
-                .ForMember(d => d.Kumites, o => o.Ignore());
-
-    
-            CreateMap<Evento, EventoResponseDto>()
-                .ForMember(d => d.TotalKohais, o => o.MapFrom(s => s.EventoKohais.Count));
+                .ForMember(d => d.CategoriaEventos, o => o.Ignore())
+                .ForMember(d => d.Kumites, o => o.Ignore())
+                .ForMember(d => d.ChavesKata, o => o.Ignore());
 
             CreateMap<EventoDto, Evento>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.EventoKohais, o => o.Ignore())
+                .ForMember(d => d.Id,o => o.Ignore())
+                .ForMember(d => d.EventoKohais,o => o.Ignore())
                 .ForMember(d => d.CategoriaEventos, o => o.Ignore())
-                .ForMember(d => d.Vendas, o => o.Ignore());
-            CreateMap<Kumite, KumiteResponseDto>()
-                .ForMember(d => d.EventoNome,     o => o.MapFrom(s => s.Evento.Nome))
-                .ForMember(d => d.CategoriaNome,  o => o.MapFrom(s => s.Categoria.Nome))
-                .ForMember(d => d.Kohai1Nome,     o => o.MapFrom(s => s.Kohai1.Nome))
-                .ForMember(d => d.Kohai2Nome,     o => o.MapFrom(s => s.Kohai2.Nome))
-                .ForMember(d => d.VencedorNome,   o => o.MapFrom(s => s.Vencedor.Nome));
+                .ForMember(d => d.Kumites,o => o.Ignore())
+                .ForMember(d => d.ChavesKata, o => o.Ignore())
+                .ForMember(d => d.EventoVendas,o => o.Ignore());
+
+            CreateMap<EventoUpdateDto, Evento>()
+                .ForMember(d => d.Id, o => o.Ignore())
+                .ForMember(d => d.EventoKohais,   o => o.Ignore())
+                .ForMember(d => d.CategoriaEventos, o => o.Ignore())
+                .ForMember(d => d.Kumites,o => o.Ignore())
+                .ForMember(d => d.ChavesKata,o => o.Ignore())
+                .ForMember(d => d.EventoVendas, o => o.Ignore());
 
             CreateMap<KumiteDto, Kumite>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Evento, o => o.Ignore())
+                .ForMember(d => d.Id,       o => o.Ignore())
+                .ForMember(d => d.GeradaEm, o => o.Ignore())  
+                .ForMember(d => d.Evento,   o => o.Ignore())
                 .ForMember(d => d.Categoria, o => o.Ignore())
-                .ForMember(d => d.Kohai1, o => o.Ignore())
-                .ForMember(d => d.Kohai2, o => o.Ignore())
-                .ForMember(d => d.Vencedor, o => o.Ignore());
-
-            CreateMap<Kata, KataResponseDto>()
-                .ForMember(d => d.EventoNome,    o => o.MapFrom(s => s.Evento.Nome))
-                .ForMember(d => d.CategoriaNome, o => o.MapFrom(s => s.Categoria.Nome));
-
-            CreateMap<KataDto, Kata>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Evento, o => o.Ignore())
-                .ForMember(d => d.Categoria, o => o.Ignore());
-
-            CreateMap<KataUpdateDto, Kata>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Evento, o => o.Ignore())
-                .ForMember(d => d.Categoria, o => o.Ignore());
-
-            CreateMap<Venda, VendaResponseDto>()
-                .ForMember(d => d.KohaiNome, o => o.MapFrom(s => s.Kohai.Nome))
-                .ForMember(d => d.Total,
-                    o => o.MapFrom(s => s.EventoVendas.Sum(x => (decimal?)x.Total) ?? 0))
-                .ForMember(d => d.TotalPago,
-                    o => o.MapFrom(s =>
-                        s.Pagamentos.Where(p => p.Pago)
-                                    .Sum(p => (decimal?)p.ValorPagar) ?? 0))
-                .ForMember(d => d.Itens, o => o.MapFrom(s => s.EventoVendas))
-                .ForMember(d => d.Pagamentos, o => o.MapFrom(s => s.Pagamentos));
-
-            CreateMap<EventoVenda, ItemVendaResponseDto>()
-                .ForMember(d => d.EventoNome, o => o.MapFrom(s => s.Evento.Nome));
-
-            CreateMap<Pagamento, PagamentoResponseDto>();
-
-            CreateMap<PagamentoDto, Pagamento>()
-                .ForMember(d => d.Id, o => o.Ignore())
-                .ForMember(d => d.Venda, o => o.Ignore());
+                .ForMember(d => d.Lutas,    o => o.Ignore());
         }
     }
 }

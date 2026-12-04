@@ -1,3 +1,5 @@
+using AutoMapper;
+using Microsoft.Extensions.Logging.Abstractions;
 using Bushido.Data;
 using Bushido.Profiles;
 using Bushido.Services;
@@ -7,19 +9,34 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json.Serialization;
 
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Entity Framework Core + MySQL
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// ---------- EF Core + MySQL ----------
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection não configurada em appsettings.json.");
+
 var serverVersion = new MySqlServerVersion(new Version(8, 0, 36));
 
 builder.Services.AddDbContext<BushidoDbContext>(options =>
     options.UseMySql(connectionString, serverVersion));
 
-// AutoMapper
-builder.Services.AddAutoMapper(config => config.AddProfile<MappingProfile>());
+// ---------- AutoMapper ----------
+builder.Services.AddAutoMapper(cfg => cfg.AddProfile<MappingProfile>());
 
-// Services
+
+if (builder.Environment.IsDevelopment())
+{
+    new MapperConfiguration(
+            cfg => cfg.AddProfile<MappingProfile>(),
+            NullLoggerFactory.Instance)
+        .AssertConfigurationIsValid();
+}
+
+
+
+// ---------- Services ----------
 builder.Services.AddScoped<KohaiService>();
 builder.Services.AddScoped<CategoriaService>();
 builder.Services.AddScoped<EventoService>();
@@ -27,6 +44,9 @@ builder.Services.AddScoped<CategoriaEventoService>();
 builder.Services.AddScoped<InscricaoCategoriaService>();
 builder.Services.AddScoped<KumiteService>();
 builder.Services.AddScoped<KataService>();
+builder.Services.AddCors(o => o.AddPolicy("web", p => p
+    .WithOrigins("http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
+
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
@@ -34,10 +54,11 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.WriteIndented = true;
 });
 
-// JWT
+// ---------- JWT ----------
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];
-var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Jwt:Key não configurada em appsettings.json.");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -50,8 +71,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(jwtKey ?? string.Empty))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
     });
 
@@ -68,6 +88,14 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var mapper = scope.ServiceProvider.GetRequiredService<IMapper>();
+    mapper.ConfigurationProvider.AssertConfigurationIsValid();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -75,8 +103,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+
+
 app.UseAuthentication();
+app.UseCors("web");
 app.UseAuthorization();
 app.MapControllers();
+
 
 app.Run();

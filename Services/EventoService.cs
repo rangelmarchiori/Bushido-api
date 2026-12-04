@@ -8,164 +8,153 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bushido.Services
 {
-    public class EventoService(BushidoDbContext context, IMapper mapper)
+    public class EventoService
     {
-        private readonly BushidoDbContext _context = context;
-        private readonly IMapper _mapper = mapper;
+        private readonly BushidoDbContext _context;
+        private readonly IMapper _mapper;
+
+        public EventoService(BushidoDbContext context, IMapper mapper)
+        {
+            _context = context;
+            _mapper = mapper;
+        }
 
         public async Task<ICollection<EventoResponseDto>> FindAll()
-            => await _context.Eventos
+            => await _context.Eventos.AsNoTracking()
                 .OrderBy(x => x.DataInicio)
                 .ProjectTo<EventoResponseDto>(_mapper.ConfigurationProvider)
                 .ToListAsync();
 
-        public async Task<EventoResponseDto?> FindById(int id)
-            => await _context.Eventos
+        public async Task<EventoResponseDto> FindById(int id)
+            => await _context.Eventos.AsNoTracking()
+                .Where(x => x.Id == id)
                 .ProjectTo<EventoResponseDto>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync(x => x.Id == id);
+                .FirstOrDefaultAsync()
+                ?? throw new KeyNotFoundException($"Evento {id} não encontrado.");
 
-        public async Task<Evento> Create(EventoDto data)
+        public async Task<EventoResponseDto> Create(EventoDto data)
         {
             if (data.DataTermino < data.DataInicio)
-                throw new InvalidOperationException("Data de término não pode ser anterior à de início");
+                throw new InvalidOperationException(
+                    "Data de término não pode ser anterior à de início.");
 
             var evento = _mapper.Map<Evento>(data);
             await _context.Eventos.AddAsync(evento);
             await _context.SaveChangesAsync();
-            return evento;
+
+            return await FindById(evento.Id); 
         }
 
-        public async Task<Evento> Update(int id, EventoUpdateDto data)
+        public async Task<EventoResponseDto> Update(int id, EventoUpdateDto data)
         {
             var evento = await _context.Eventos.FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new KeyNotFoundException($"Evento {id} não encontrado");
+                ?? throw new KeyNotFoundException($"Evento {id} não encontrado.");
 
             if (data.DataTermino < data.DataInicio)
-                throw new InvalidOperationException("Data de término não pode ser anterior à de início");
+                throw new InvalidOperationException(
+                    "Data de término não pode ser anterior à de início.");
 
             _mapper.Map(data, evento);
-            _context.Eventos.Update(evento);
             await _context.SaveChangesAsync();
-            return evento;
+
+            return await FindById(evento.Id);
+        }
+
+        
+        public async Task<ICollection<EventoKohaiResponseDto>> ListarInscritos(int eventoId)
+        {
+            if (!await _context.Eventos.AnyAsync(e => e.Id == eventoId))
+                throw new KeyNotFoundException($"Evento {eventoId} não encontrado.");
+
+            return await _context.EventoKohais.AsNoTracking()
+                .Where(x => x.EventoId == eventoId)
+                .OrderBy(x => x.Kohai.Nome)
+                .Select(x => new EventoKohaiResponseDto
+                {
+                    KohaiId = x.KohaiId,
+                    Identificacao = x.Identificacao,
+                    Status = x.Status,
+                    Nome = x.Kohai.Nome,
+                    Dojo = x.Kohai.Dojo,
+                    Categorias = x.Inscricoes
+                        .Select(i => new InscricaoResumoDto
+                        {
+                            Id = i.Id,
+                            CategoriaId = i.CategoriaId,
+                            Nome = i.CategoriaEvento.Categoria.Nome
+                        }).ToList()
+                })
+                .ToListAsync();
         }
 
         public async Task Delete(int id)
         {
-            var evento = await _context.Eventos
-                .Include(x => x.EventoKohais)
-                .Include(x => x.EventoVendas)
-                .FirstOrDefaultAsync(x => x.Id == id)
-                ?? throw new KeyNotFoundException($"Evento {id} não encontrado");
+            if (!await _context.Eventos.AnyAsync(e => e.Id == id))
+                throw new KeyNotFoundException($"Evento {id} não encontrado.");
 
-            if (evento.EventoVendas.Count > 0)
+            if (await _context.EventoVendas.AnyAsync(v => v.EventoId == id))
                 throw new InvalidOperationException(
-                    $"Evento possui {evento.EventoVendas.Count} venda(s) vinculada(s)");
+                    "Evento possui venda(s) vinculada(s). Exclua as vendas primeiro.");
 
-            _context.Eventos.Remove(evento);
-            await _context.SaveChangesAsync();
+            await using var tx = await _context.Database.BeginTransactionAsync();
+	    
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE n FROM nota_kata n
+                JOIN apresentacao_kata a ON a.id = n.apresentacao_fk
+                JOIN luta_kata l ON l.id = a.luta_kata_fk
+                JOIN chave_kata c ON c.id = l.chave_kata_fk
+                WHERE c.evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE a FROM apresentacao_kata a
+                JOIN luta_kata l ON l.id = a.luta_kata_fk
+                JOIN chave_kata c ON c.id = l.chave_kata_fk
+                WHERE c.evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE l FROM luta_kata l
+                JOIN chave_kata c ON c.id = l.chave_kata_fk
+                WHERE c.evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM chave_kata WHERE evento_fk = {id}
+                """);
+
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE l FROM luta_kumite l
+                JOIN kumites k ON k.id = l.kumite_fk
+                WHERE k.evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM kumites WHERE evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM inscricao_categoria WHERE evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM evento_kohai WHERE evento_fk = {id}
+                """);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM categoria_evento WHERE evento_fk = {id}
+                """);
+	    await _context.Database.ExecuteSqlInterpolatedAsync(
+		$"DELETE FROM katas WHERE evento_fk = {id}");
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM eventos WHERE id = {id}
+                """);
+
+            await tx.CommitAsync();
         }
-
-
-        public async Task Inscrever(int eventoId, int kohaiId)
-        {
-	    var evento = await _context.Eventos.FirstOrDefaultAsync(e => e.Id == eventoId)
-		?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado.");
-
-	    var kohai = await _context.Kohais.FirstOrDefaultAsync(k => k.Id == kohaiId)
-		?? throw new KeyNotFoundException($"Kohai {kohaiId} não encontrado.");
-
-
-	    if (kohai.CategoriaId is null)
-		throw new InvalidOperationException("Atleta {kohai.Nome} não possui categoria vinculada. ");
-
-	    var categoriaNoEvento = await _context.CategoriaEventos
-		.AnyAsync(ce => ce.EventoId == eventoId && ce.CategoriaId == kohai.CategoriaId);
-
-	    if (!categoriaNoEvento)
-	    {
-		var disponiveis = await _context.CategoriaEventos
-		    .Where(ce => ce.EventoId == eventoId)
-		    .Select(ce => $"{ce.CategoriaId}-{ce.Categoria.Nome}")
-		    .ToListAsync();
-
-		throw new InvalidOperationException(
-		    disponiveis.Count == 0
-		    ? $"O evento {evento.Nome} não possui categorias vinculadas. " +
-		    "Vincule com POST /eventos/{id}/categorias/{categoriaId}."
-		    : $"A categoria {kohai.CategoriaId} do atleta {kohai.Nome} não está no evento {evento.Nome}. " +
-		    $"Categorias disponíveis: {string.Join(", ", disponiveis)}.");
-	    }
-
-	    if (await _context.EventoKohais.AnyAsync(x => x.EventoId == eventoId && x.KohaiId == kohaiId))
-		throw new InvalidOperationException(
-		    $"Atleta {kohai.Nome} já está inscrito no evento {evento.Nome}.");
-
-	    var inscricao = new EventoKohai
-	    {
-		EventoId = eventoId,
-		KohaiId = kohaiId,
-		CategoriaId = kohai.CategoriaId.Value,   
-		Identificacao = $"INSC-{eventoId:D3}-{kohaiId:D3}",
-		Status = true
-	    };
-
-	    await _context.EventoKohais.AddAsync(inscricao);
-	    await _context.SaveChangesAsync();
-	    return inscricao;
-        }
-
-        public async Task Desinscrever(int eventoId, int kohaiId)
-        {
-            var vinculo = await _context.EventoKohais
-                .FirstOrDefaultAsync(x => x.EventoId == eventoId && x.KohaiId == kohaiId)
-                ?? throw new KeyNotFoundException("Inscrição não encontrada");
-
-            _context.EventoKohais.Remove(vinculo);
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task<ICollection<KohaiResponseDto>> ListarInscritos(int eventoId)
-            => await _context.EventoKohais
-                .Where(x => x.EventoId == eventoId)
-                .Select(x => x.Kohai)
-                .ProjectTo<KohaiResponseDto>(_mapper.ConfigurationProvider)
-                .ToListAsync();
-
-
-	public async Task Excluir(int eventoId)
-	{
-	    var evento = await _context.Eventos.FirstOrDefaultAsync(e => e.Id == eventoId)
-		?? throw new KeyNotFoundException($"Evento {eventoId} não encontrado.");
-
-	    using var tx = await _context.Database.BeginTransactionAsync();
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM luta_kumite WHERE kumite_fk IN " +
-		$"(SELECT id FROM kumites WHERE evento_fk = {eventoId})");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM kumites WHERE evento_fk = {eventoId}");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM luta_kata WHERE chave_kata_fk IN " +
-		$"(SELECT id FROM chave_kata WHERE evento_fk = {eventoId})");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM chave_kata WHERE evento_fk = {eventoId}");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM inscricao_categoria WHERE evento_fk = {eventoId}");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM evento_kohai WHERE evento_fk = {eventoId}");
-
-	    await _context.Database.ExecuteSqlInterpolatedAsync(
-		$"DELETE FROM categoria_evento WHERE evento_fk = {eventoId}");
-
-	    _context.Eventos.Remove(evento);
-	    await _context.SaveChangesAsync();
-	    await tx.CommitAsync();
-	}
     }
-    
 }
+								

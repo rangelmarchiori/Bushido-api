@@ -15,7 +15,7 @@ namespace Bushido.Entities
         [Column("data_compra")]
         public DateOnly DataCompra { get; set; }
 
-	//Depende se for projeto tem que validar se o pagamento foi efetuado 
+	
         [Column("data_prevista_recebimento")]
         public DateOnly? DataPrevistaRecebimento { get; set; }
 

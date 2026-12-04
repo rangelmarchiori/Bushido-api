@@ -101,7 +101,7 @@ namespace Bushido.Services
 
             pagamento.Pago = true;
 
-            // Se quitou tudo, registra o recebimento da venda
+            
             var todosPagos = await _context.Pagamentos
                 .Where(x => x.VendaId == pagamento.VendaId && x.Id != pagamento.Id)
                 .AllAsync(x => x.Pago);
