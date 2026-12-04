@@ -1,4 +1,4 @@
-namespace Bushido_api.Models;
+namespace Bushido.Models;
 
 public class Categoria
 {
